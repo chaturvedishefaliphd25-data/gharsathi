@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GharSathi</title>
+<style>
+:root{--ink:#1f2a5a;--sky:#eef1f8;--card:#fff;--haldi:#f2a900;--haldi-d:#c98a00;--leaf:#2e7d4f;--red:#b3392f;--mute:#5d6485;--line:#dde1ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font:17px/1.5 "Noto Sans Devanagari","Segoe UI",system-ui,sans-serif;padding-bottom:84px}
+header{background:var(--ink);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:22px;letter-spacing:.2px}
+header select{font:inherit;padding:6px 8px;border-radius:8px;border:0;background:#fff;color:var(--ink)}
+main{max-width:640px;margin:0 auto;padding:16px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;border:1px solid var(--line)}
+h2{font-size:19px;margin:0 0 10px}
+.hello{font-size:19px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 6px;font-size:15px}
+.micwrap{text-align:center;padding:10px 0 4px}
+#mic{width:128px;height:128px;border-radius:50%;border:0;background:var(--haldi);color:var(--ink);font-size:52px;cursor:pointer;box-shadow:0 0 0 10px rgba(242,169,0,.2)}
+#mic:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#mic.listening{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 22px rgba(179,57,47,.18)}}
+@media(prefers-reduced-motion:reduce){#mic.listening{animation:none}}
+#status{min-height:26px;font-weight:600;margin:10px 0 2px;text-align:center}
+.row{display:flex;gap:8px}.row input{flex:1}
+input[type=text],input[type=number]{font:inherit;padding:12px;border:2px solid var(--line);border-radius:10px;min-width:0;width:100%}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:var(--ink);color:#fff;cursor:pointer}
+.btn.alt{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.btn.sm{padding:8px 12px;font-size:15px}
+.btn.ok{background:var(--leaf)}
+.reply{background:#e9f5ee;border-left:6px solid var(--leaf);border-radius:10px;padding:12px;margin-top:12px;display:none}
+.reply.warn{background:#fff4dc;border-color:var(--haldi-d)}
+.tag{font-size:13px;color:var(--mute);margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:28px}
+.item{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}.item .n{flex:1}.item small{display:block;color:var(--mute)}
+.done .n{text-decoration:line-through;color:var(--mute)}
+.low{color:var(--red);font-weight:600}
+.empty{color:var(--mute);padding:8px 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:6}
+nav button{flex:1;border:0;background:none;padding:10px 2px 12px;font:inherit;font-size:13px;color:var(--mute);cursor:pointer}
+nav button span{display:block;font-size:22px}
+nav button.on{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--haldi)}
+.who{display:inline-block;background:var(--sky);border-radius:999px;padding:4px 12px;margin:0 6px 6px 0;font-size:15px}
+</style>
+</head>
+<body>
+<header><h1>GharSathi</h1><label>I am <select id="user"></select></label></header>
+<main>
+<section class="view on" id="v-home">
+  <div class="card">
+    <p class="hello">Namaste! Welcome to GharSathi.</p>
+    <p class="sub">Tell me what your home needs today. You can speak naturally in Hindi, English, or Hinglish.</p>
+    <div class="micwrap"><button id="mic" aria-label="Tap to speak">🎤</button></div>
+    <div id="status" aria-live="polite">Tap the microphone and speak</div>
+    <div class="row" style="margin-top:8px">
+      <select id="lang" class="btn alt sm" aria-label="Speaking language">
+        <option value="hi-IN">हिन्दी / Hinglish</option><option value="en-IN">English (India)</option>
+      </select>
+    </div>
+    <label class="sub" for="text" style="display:block;margin-top:12px">What I heard (you can edit it):</label>
+    <div class="row"><input type="text" id="text" placeholder="e.g. Add two packets of detergent"><button class="btn" id="send">Send</button></div>
+    <div class="reply" id="reply" role="status"></div>
+    <div class="tag" id="voicetag"></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b>to buy</div>
+    <div class="stat"><b id="s2">0</b>running low</div>
+    <div class="stat"><b id="s3">0</b>reminders</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Recently</h2><div id="recent"></div></div>
+</section>
+<section class="view" id="v-inventory"><div class="card"><h2>My Inventory</h2><div id="inv"></div></div></section>
+<section class="view" id="v-shopping">
+  <div class="card"><h2>Shopping List</h2>
+    <div class="row"><input type="text" id="manual" placeholder="Type an item to add"><button class="btn" id="manualAdd">Add</button></div></div>
+  <div class="card"><div id="shop"></div></div>
+</section>
+<section class="view" id="v-reminders"><div class="card"><h2>Reminders</h2><div id="rem"></div></div></section>
+<section class="view" id="v-family">
+  <div class="card"><h2>Family Access</h2><p class="sub">Everyone sees the same list. It refreshes every few seconds.</p><div id="members"></div></div>
+  <div class="card"><h2>Member activity</h2><div id="act"></div></div>
+</section>
+</main>
+<nav id="nav">
+  <button class="on" data-v="home"><span>🏠</span>Home</button>
+  <button data-v="inventory"><span>📦</span>Inventory</button>
+  <button data-v="shopping"><span>🛒</span>List</button>
+  <button data-v="reminders"><span>⏰</span>Reminders</button>
+  <button data-v="family"><span>👨‍👩‍👧</span>Family</button>
+</nav>
+<script>
+const MEMBERS = ["Mummy", "Papa", "Dadi", "Rohan"];
+const EXAMPLES = ["Ghar mein doodh khatam hone wala hai, shopping list mein add kar do", "Add two packets of detergent",
+  "Kal subah sabzi kharidni hai, remind me", "Do we have enough cooking oil?", "Detergent hata do, maine kharid liya", "Shopping list mein kya hai?"];
+let S = {inventory: [], shopping: [], reminders: [], activity: []};
+let user = localStorage.getItem("gs_user") || MEMBERS[0];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+async function api(path, method = "GET", body) {
+  const r = await fetch("/api/" + path, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  return r.json();
+}
+async function refresh() {
+  try { S = await api("state"); } catch (e) { return; }
+  if (!$("lang").dataset.set) { $("lang").value = S.config.lang; $("lang").dataset.set = 1; }
+  render();
+}
+function empty(msg) { return `<div class="empty">${msg}</div>`; }
+function render() {
+  const pending = S.shopping.filter(s => s.status === "pending");
+  const low = S.inventory.filter(i => i.qty <= i.low_at);
+  const openRem = S.reminders.filter(r => !r.done);
+  $("s1").textContent = pending.length; $("s2").textContent = low.length; $("s3").textContent = openRem.length;
+  $("recent").innerHTML = S.activity.slice(0, 5).map(a => `<div class="item"><div class="n">${esc(a.who)} ${esc(a.what)}</div></div>`).join("") || empty("Nothing yet. Say something to GharSathi!");
+  $("inv").innerHTML = S.inventory.map(i => `<div class="item"><div class="n">${esc(cap(i.name))}${i.qty <= i.low_at ? ' <span class="low">- running low</span>' : ""}</div><div>${i.qty} ${esc(i.unit)}</div></div>`).join("") || empty("No items yet.");
+  const shop = [...pending, ...S.shopping.filter(s => s.status !== "pending").slice(-5)];
+  $("shop").innerHTML = shop.map(s => s.status === "pending"
+    ? `<div class="item"><div class="n">${esc(cap(s.name))} <small>${s.qty} ${esc(s.unit)} · added by ${esc(s.added_by)}</small></div><button class="btn ok sm" data-buy="${s.id}">Bought</button><button class="btn alt sm" data-del="${s.id}" aria-label="Remove">✕</button></div>`
+    : `<div class="item done"><div class="n">${esc(cap(s.name))} <small>bought by ${esc(s.done_by || "")}</small></div><span>✔</span></div>`).join("") || empty("Your list is empty. Tap the mic and say what is needed.");
+  $("rem").innerHTML = openRem.map(r => `<div class="item"><div class="n">${esc(r.text)} <small>${esc(r.date)}${r.slot ? " · " + esc(r.slot) : ""} · set by ${esc(r.by)}</small></div><button class="btn ok sm" data-rem="${r.id}">Done</button></div>`).join("") || empty("No reminders. Try: Kal doodh lana yaad dilana.");
+  $("members").innerHTML = MEMBERS.map(m => `<span class="who">${m === user ? "● " : ""}${m}</span>`).join("");
+  $("act").innerHTML = S.activity.map(a => `<div class="item"><div class="n"><b>${esc(a.who)}</b> ${esc(a.what)}<small>${esc(a.ts.replace("T", " "))}</small></div></div>`).join("") || empty("No activity yet.");
+}
+function say(msg, warn) {
+  const r = $("reply"); r.textContent = msg; r.className = "reply" + (warn ? " warn" : ""); r.style.display = "block";
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(msg); u.lang = "en-IN"; speechSynthesis.speak(u);
+  }
+}
+async function send() {
+  const text = $("text").value.trim();
+  if (!text) return say("Please speak or type what your home needs.", true);
+  $("status").textContent = "Understanding...";
+  const res = await api("command", "POST", {text, user});
+  say(res.message, res.status !== "ok");
+  $("status").textContent = res.status === "ok" ? "Done ✔" : "Please repeat or edit the text";
+  if (res.status === "ok") $("text").value = "";
+  refresh();
+}
+// ---- voice (prototype fallback: browser speech recognition) ----
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+$("voicetag").textContent = SR ? "Prototype voice input: browser speech recognition (stand-in for Wispr Flow). Wispr Flow users can dictate into the box above."
+  : "Voice is not supported in this browser. Use Chrome, or type / dictate with Wispr Flow into the box above.";
+$("mic").onclick = () => {
+  if (!SR) return say("This browser can't listen. Please type below or open the app in Chrome.", true);
+  const rec = new SR(); rec.lang = $("lang").value; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.onstart = () => { $("mic").classList.add("listening"); $("status").textContent = "Listening... speak now"; };
+  rec.onend = () => $("mic").classList.remove("listening");
+  rec.onerror = e => {
+    const msgs = {"no-speech": "I couldn't hear anything. Please move closer to the phone and try again.",
+      "not-allowed": "Microphone is blocked. Allow microphone access, or type below.", "network": "Voice needs internet in this browser. Please type below."};
+    say(msgs[e.error] || "Something went wrong with the microphone. Please try again or type below.", true);
+    $("status").textContent = "Tap the microphone to try again";
+  };
+  rec.onresult = e => {
+    const best = e.results[0][0]; $("text").value = best.transcript;
+    if (best.confidence && best.confidence < 0.6) {
+      $("status").textContent = "Not sure I heard that right";
+      return say(`I heard "${best.transcript}" but I'm not sure. Please edit it if needed, then press Send, or tap the mic and say it again.`, true);
+    }
+    send();
+  };
+  rec.start();
+};
+$("send").onclick = send;
+$("text").onkeydown = e => { if (e.key === "Enter") send(); };
+$("chips").innerHTML = EXAMPLES.map(x => `<button class="chip">${esc(x)}</button>`).join("");
+$("chips").onclick = e => { if (e.target.classList.contains("chip")) { $("text").value = e.target.textContent; $("text").focus(); } };
+// ---- manual actions, navigation, family ----
+$("manualAdd").onclick = async () => {
+  const name = $("manual").value.trim(); if (!name) return;
+  await api("shopping", "POST", {name, user}); $("manual").value = ""; refresh();
+};
+document.body.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.dataset.buy) { await api(`shopping/${t.dataset.buy}/purchase`, "POST", {user}); refresh(); }
+  if (t.dataset.del) { await api(`shopping/${t.dataset.del}`, "DELETE"); refresh(); }
+  if (t.dataset.rem) { await api(`reminders/${t.dataset.rem}/done`, "POST"); refresh(); }
+});
+$("nav").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
+  window.scrollTo(0, 0);
+};
+$("user").innerHTML = MEMBERS.map(m => `<option ${m === user ? "selected" : ""}>${m}</option>`).join("");
+$("user").onchange = e => { user = e.target.value; localStorage.setItem("gs_user", user); render(); };
+refresh(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>
