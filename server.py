@@ -8,6 +8,7 @@ import json
 import os
 import re
 import threading
+import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -26,26 +27,57 @@ CATALOG = {
     "vegetables": (["vegetables", "vegetable", "veggies", "sabzi", "sabji", "sabziyan"], "kg"),
     "detergent": (["detergent", "washing powder", "surf"], "packet"),
     "rice": (["rice", "chawal"], "kg"),
-    "wheat flour": (["wheat flour", "atta", "flour"], "kg"),
+    "wheat flour": (["wheat flour", "atta", "aata", "flour"], "kg"),
     "sugar": (["sugar", "cheeni", "chini"], "kg"),
-    "tea": (["tea", "chai", "chai patti"], "packet"),
+    "tea": (["tea", "chai", "chaay", "chai patti", "tea powder"], "packet"),
     "salt": (["salt", "namak"], "packet"),
     "lentils": (["lentils", "dal", "daal"], "kg"),
     "bread": (["bread", "pav"], "packet"),
     "eggs": (["eggs", "egg", "anda", "ande"], "dozen"),
-    "onions": (["onions", "onion", "pyaaz", "pyaz"], "kg"),
-    "potatoes": (["potatoes", "potato", "aloo", "alu"], "kg"),
+    "onions": (["onions", "onion", "pyaaz", "pyaz", "pyaj"], "kg"),
+    "potatoes": (["potatoes", "potato", "aloo", "aaloo", "alu", "batata"], "kg"),
     "tomatoes": (["tomatoes", "tomato", "tamatar"], "kg"),
     "soap": (["soap", "sabun"], "piece"),
     "toothpaste": (["toothpaste", "paste"], "piece"),
     "gas cylinder": (["gas cylinder", "cylinder", "gas"], "cylinder"),
+    "ghee": (["ghee", "ghi", "desi ghee"], "packet"),
+    "refined oil": (["refined oil", "refined tel", "refined"], "litre"),
+    "fruits": (["fruits", "fruit", "phal", "fal"], "kg"),
+    "oranges": (["oranges", "orange", "santra", "narangi"], "kg"),
+    "apples": (["apples", "apple", "seb"], "kg"),
+    "bananas": (["bananas", "banana", "kela", "kele"], "dozen"),
 }
-ALIAS = {a: name for name, (aliases, _) in CATALOG.items() for a in aliases}
+DEVA = {  # what Chrome returns when you speak Hindi (Devanagari script)
+    "milk": ["दूध"], "curd": ["दही"], "cooking oil": ["तेल", "कुकिंग ऑयल", "ऑयल", "ऑइल"],
+    "vegetables": ["सब्ज़ी", "सब्जी", "सब्जियां", "सब्ज़ियां", "वेजिटेबल"],
+    "detergent": ["डिटर्जेंट", "डिटरजेंट", "सर्फ", "वाशिंग पाउडर"], "rice": ["चावल"],
+    "wheat flour": ["आटा"], "sugar": ["चीनी", "शक्कर"], "tea": ["चाय", "चायपत्ती"],
+    "salt": ["नमक"], "lentils": ["दाल"], "bread": ["ब्रेड", "पाव"], "eggs": ["अंडा", "अंडे"],
+    "onions": ["प्याज", "प्याज़", "ओनियन"], "potatoes": ["आलू", "पोटैटो", "पोटेटो"], "tomatoes": ["टमाटर"],
+    "ghee": ["घी", "देसी घी"], "refined oil": ["रिफाइंड तेल", "रिफाइंड ऑयल", "रिफाइंड", "रिफाइन्ड"],
+    "fruits": ["फल", "फलों", "फ्रूट", "फ्रूट्स", "फ्रूटस"], "oranges": ["संतरा", "संतरे", "ऑरेंज", "नारंगी"],
+    "apples": ["सेब", "एप्पल", "ऐपल"], "bananas": ["केला", "केले", "बनाना"],
+    "soap": ["साबुन"], "toothpaste": ["टूथपेस्ट", "पेस्ट"], "gas cylinder": ["गैस सिलेंडर", "सिलेंडर", "गैस"],
+}
+for _name, _words in DEVA.items():
+    CATALOG[_name][0].extend(_words)
+
+
+def nfc(text):
+    return unicodedata.normalize("NFC", text)
+
+
+def wb(pattern):
+    """Word boundary that also works for Devanagari (plain \\b breaks on vowel marks)."""
+    return rf"(?<![\w\u0900-\u097F])(?:{pattern})(?![\w\u0900-\u097F])"
+
+
+ALIAS = {nfc(a): name for name, (aliases, _) in CATALOG.items() for a in aliases}
 ALIASES_LONGEST_FIRST = sorted(ALIAS, key=len, reverse=True)
-NUM = {"one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3, "four": 4, "char": 4,
+NUM = {"एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "आधा": 0.5, "one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3, "four": 4, "char": 4,
        "chaar": 4, "five": 5, "paanch": 5, "half": 0.5, "aadha": 0.5}
-UNIT_RE = r"packets?|kg|kilos?|litres?|liters?|bottles?|dozen|pieces?|bags?|boxes|cylinders?"
-UNIT_FIX = {"kilo": "kg", "kilos": "kg", "liter": "litre", "liters": "litre", "litres": "litre"}
+UNIT_RE = r"packets?|kg|kilos?|litres?|liters?|bottles?|dozen|pieces?|bags?|boxes|cylinders?|पैकेट|किलो|लीटर|बोतल|दर्जन"
+UNIT_FIX = {"पैकेट": "packet", "किलो": "kg", "लीटर": "litre", "बोतल": "bottle", "दर्जन": "dozen", "kilo": "kg", "kilos": "kg", "liter": "litre", "liters": "litre", "litres": "litre"}
 
 
 def uid():
@@ -112,7 +144,7 @@ def find_items(t):
     """Return (confident matches, fuzzy-only guesses). Fuzzy guesses are never acted on."""
     found, fuzzy, rest = [], [], t
     for alias in ALIASES_LONGEST_FIRST:
-        pattern = rf"\b{re.escape(alias)}\b"
+        pattern = wb(re.escape(alias))
         if re.search(pattern, rest):
             if ALIAS[alias] not in found:
                 found.append(ALIAS[alias])
@@ -125,9 +157,9 @@ def find_items(t):
 
 
 def find_qty(t):
-    for m in re.finditer(rf"\b(\d+(?:\.\d+)?|{'|'.join(NUM)})\s*({UNIT_RE})?\b", t):
+    for m in re.finditer(wb(rf"(\d+(?:\.\d+)?|{'|'.join(NUM)})\s*({UNIT_RE})?"), t):
         word, unit = m.group(1), m.group(2)
-        if word == "do" and not unit:  # "kar do" means "please do", not two
+        if word in ("do", "दो") and not unit:  # "kar do" means "please do", not two
             continue
         qty = float(word) if word.replace(".", "").isdigit() else NUM[word]
         return (int(qty) if qty == int(qty) else qty), UNIT_FIX.get(unit, (unit or "").rstrip("s"))
@@ -137,16 +169,16 @@ def find_qty(t):
 def parse_when(t):
     today = date.today()
     day = None
-    if re.search(r"\b(kal|tomorrow)\b", t):
+    if re.search(wb("kal|tomorrow|कल"), t):
         day = today + timedelta(days=1)
-    elif re.search(r"\b(parso|day after tomorrow)\b", t):
+    elif re.search(wb("parso|day after tomorrow|परसों"), t):
         day = today + timedelta(days=2)
-    elif re.search(r"\b(aaj|today)\b", t):
+    elif re.search(wb("aaj|today|आज"), t):
         day = today
     slot = ""
-    for word, name in (("subah", "morning"), ("morning", "morning"), ("shaam", "evening"),
-                       ("evening", "evening"), ("raat", "night"), ("night", "night")):
-        if re.search(rf"\b{word}\b", t):
+    for words, name in (("subah|morning|सुबह", "morning"), ("shaam|evening|शाम", "evening"),
+                        ("raat|night|रात", "night")):
+        if re.search(wb(words), t):
             slot = name
     return day, slot
 
@@ -182,8 +214,8 @@ def mark_purchased(db, name, user, qty=1, unit=""):
 
 
 def handle(db, text, user):
-    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text.lower())).strip()
-    has = lambda words: any(re.search(rf"\b{w}\b", t) for w in words)
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s\u0900-\u097F]", " ", nfc(text).replace("।", " ").lower())).strip()
+    has = lambda words: any(re.search(wb(nfc(w)), t) for w in words)
     if not t:
         return out("clarify", "none", "I didn't catch anything. Tap the mic and try again, or type below.")
     found, fuzzy = find_items(t)
@@ -191,23 +223,23 @@ def handle(db, text, user):
 
     if not found and fuzzy:
         return out("clarify", "none", f"Did you say {' or '.join(fuzzy)}? Please repeat, or edit the text.")
-    if len(found) > 1 and re.search(r"\b(ya|or)\b", t):
+    if len(found) > 1 and re.search(wb("ya|or|या"), t):
         return out("clarify", "none", f"Did you say {found[0]} or {found[1]}? Please repeat.")
     if not found:
-        if has(["list", "kya hai", "kya kya", "what"]):
+        if has(["list", "kya hai", "kya kya", "what", "लिस्ट", "क्या है", "क्या क्या"]):
             pending = [s["name"] for s in db["shopping"] if s["status"] == "pending"]
             if not pending:
                 return out("ok", "list", "Your shopping list is empty right now.")
             return out("ok", "list", f"Your list currently has {join(pending)}.")
         return out("clarify", "none", "I couldn't catch the item name. Please repeat it, or type it below.")
 
-    if has(["remind", "reminder", "yaad"]):
+    if has(["remind", "reminder", "yaad", "रिमाइंड", "रिमाइंडर", "याद"]):
         intent = "remind"
-    elif has(["kharid liya", "kharid li", "le aaya", "le aayi", "le aaye", "purchased", "bought", "mil gaya"]):
+    elif has(["kharid liya", "kharid li", "le aaya", "le aayi", "le aaye", "purchased", "bought", "mil gaya", "खरीद लिया", "खरीद ली", "ले आया", "ले आई", "ले आए", "मिल गया"]):
         intent = "purchase"
-    elif has(["hata", "remove", "delete", "cancel"]):
+    elif has(["hata", "remove", "delete", "cancel", "हटा", "हटाओ", "हटा दो"]):
         intent = "remove"
-    elif has(["kya hai", "do we have", "hai kya", "enough", "kitna", "kitni", "how much", "check"]):
+    elif has(["kya hai", "do we have", "hai kya", "enough", "kitna", "kitni", "how much", "check", "है क्या", "क्या है", "कितना", "कितनी"]):
         intent = "check"
     else:
         intent = "add"
@@ -262,7 +294,7 @@ def handle(db, text, user):
     # add
     added, existing = [], []
     for name in found:
-        if re.search(r"\bkhatam\b", t) and not re.search(r"\bhone wala\b", t):
+        if has(["khatam", "खत्म", "ख़त्म", "खतम"]) and not has(["hone wala", "होने वाला"]):
             inv_record(db, name)["qty"] = 0
         (added if add_to_list(db, name, qty if len(found) == 1 else 1, unit, user) else existing).append(name)
     msg = []
